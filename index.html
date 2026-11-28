@@ -1,0 +1,1875 @@
+<!DOCTYPE html>
+<html lang="es" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard Compra-Venta USD (CUP/USD)</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- Google Fonts: Inter & JetBrains Mono -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+    
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    },
+                    colors: {
+                        slate: {
+                            850: '#151e2e',
+                            900: '#0f172a',
+                            950: '#090d16',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        .tabular-nums {
+            font-variant-numeric: tabular-nums;
+        }
+        /* Custom scrollbar */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: rgba(148, 163, 184, 0.3);
+            border-radius: 3px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: rgba(148, 163, 184, 0.5);
+        }
+    </style>
+    <link rel="manifest" href="manifest.json">
+    <meta name="theme-color" content="#059669">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-title" content="Dashboard USD">
+    <link rel="apple-touch-icon" href="icon-192.png">
+</head>
+<body class="bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 min-h-screen transition-colors duration-200 font-sans antialiased">
+
+    <!-- Notificación / Toast (sin alert()) -->
+    <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <!-- Barra Superior -->
+    <header class="sticky top-0 z-30 bg-white/80 dark:bg-slate-900/80 backdrop-blur-md border-b border-slate-200 dark:border-slate-800">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-emerald-600 flex items-center justify-center text-white shadow-lg shadow-emerald-600/20">
+                    <i data-lucide="arrow-left-right" class="w-5 h-5"></i>
+                </div>
+                <div>
+                    <h1 class="font-bold text-base sm:text-lg leading-tight tracking-tight">Dashboard Compra-Venta USD</h1>
+                    <p class="text-xs text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
+                        <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+                        Mercado Informal Cuba (CUP/USD)
+                    </p>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-2 sm:gap-3">
+                <!-- Importar JSON -->
+                <label class="p-2 sm:px-3 sm:py-2 rounded-xl text-xs font-medium bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 flex items-center gap-1.5 transition cursor-pointer" title="Importar respaldo JSON">
+                    <i data-lucide="upload" class="w-4 h-4"></i>
+                    <span class="hidden md:inline">Importar JSON</span>
+                    <input type="file" id="import-json-input" accept=".json" onchange="importFromJSON(event)" class="hidden">
+                </label>
+                <!-- Exportar JSON -->
+                <button onclick="exportToJSON()" class="p-2 sm:px-3 sm:py-2 rounded-xl text-xs font-medium bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 flex items-center gap-1.5 transition" title="Exportar respaldo JSON">
+                    <i data-lucide="file-json" class="w-4 h-4"></i>
+                    <span class="hidden md:inline">JSON</span>
+                </button>
+                <!-- Exportar CSV -->
+                <button onclick="exportToCSV()" class="p-2 sm:px-3 sm:py-2 rounded-xl text-xs font-medium bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 flex items-center gap-1.5 transition" title="Exportar historial a CSV">
+                    <i data-lucide="download" class="w-4 h-4"></i>
+                    <span class="hidden sm:inline">CSV</span>
+                </button>
+                <!-- Resetear Datos -->
+                <button onclick="openResetModal()" class="p-2 sm:px-3 sm:py-2 rounded-xl text-xs font-medium bg-amber-500/10 hover:bg-amber-500/20 text-amber-600 dark:text-amber-400 border border-amber-500/20 flex items-center gap-1.5 transition" title="Restaurar datos precargados">
+                    <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
+                    <span class="hidden sm:inline">Restaurar Base</span>
+                </button>
+                <!-- Toggle Tema -->
+                <button onclick="toggleTheme()" class="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition" aria-label="Cambiar tema">
+                    <i id="theme-icon" data-lucide="sun" class="w-4 h-4"></i>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+        <!-- ===================================================================== -->
+        <!-- MÓDULO DE SINCRONIZACIÓN: PLATAFORMAS DE REFERENCIA (EL TOQUE / TRMI) -->
+        <!-- ===================================================================== -->
+        <section aria-label="Fuentes de Referencia del Mercado Informal" class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
+            <div class="p-5 sm:p-6 border-b border-slate-100 dark:border-slate-800 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                <div>
+                    <div class="flex items-center gap-2">
+                        <span class="px-2.5 py-0.5 rounded-md text-xs font-semibold bg-sky-500/15 text-sky-600 dark:text-sky-400 border border-sky-500/20">REFERENCIAS MERCADO</span>
+                        <h2 class="text-base font-bold">Sincronización con Plataformas de Referencia (El Toque / TRMI)</h2>
+                    </div>
+                    <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">
+                        Consolida cotizaciones estructuradas de El Toque, CubaMax, El Cambiazo o Google Sheets para alimentar los KPIs y paridades cruzadas.
+                    </p>
+                </div>
+
+                <!-- Selector de Método de Obtención -->
+                <div class="inline-flex flex-wrap rounded-xl bg-slate-100 dark:bg-slate-850 p-1 gap-1 self-start lg:self-auto">
+                    <button onclick="setSyncTab('api')" id="sync-tab-api" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-sky-600 text-white shadow-sm transition flex items-center gap-1.5">
+                        <i data-lucide="globe" class="w-3.5 h-3.5"></i>
+                        <span>API / Proxy TRMI</span>
+                    </button>
+                    <button onclick="setSyncTab('sheets')" id="sync-tab-sheets" class="px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition flex items-center gap-1.5">
+                        <i data-lucide="table" class="w-3.5 h-3.5"></i>
+                        <span>Google Sheets</span>
+                    </button>
+                    <button onclick="setSyncTab('offline')" id="sync-tab-offline" class="px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition flex items-center gap-1.5">
+                        <i data-lucide="clipboard-paste" class="w-3.5 h-3.5"></i>
+                        <span>1-Clic / Offline</span>
+                    </button>
+                </div>
+            </div>
+
+            <div class="p-5 sm:p-6 grid grid-cols-1 xl:grid-cols-12 gap-6">
+                
+                <!-- Panel Izquierdo: Controles según método activo (5 columnas) -->
+                <div class="xl:col-span-5 flex flex-col justify-between bg-slate-50 dark:bg-slate-850/70 rounded-xl p-4 border border-slate-200/70 dark:border-slate-800">
+                    
+                    <!-- Método A: API / Proxy JSON -->
+                    <div id="sync-panel-api" class="space-y-3">
+                        <div class="flex items-center justify-between">
+                            <span class="text-xs font-semibold text-slate-700 dark:text-slate-200">Endpoint JSON / Proxy El Toque (TRMI)</span>
+                            <span id="last-sync-badge" class="text-[11px] font-mono text-emerald-600 dark:text-emerald-400">Sincronizado: Hoy</span>
+                        </div>
+                        <div>
+                            <label class="block text-[11px] text-slate-500 dark:text-slate-400 mb-1">URL del Endpoint o Worker Proxy (Opcional)</label>
+                            <input type="url" id="api-endpoint-url" placeholder="https://tu-proxy.workers.dev/trmi-cuba"
+                                class="w-full px-3 py-2 rounded-lg text-xs font-mono bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 focus:outline-none focus:border-sky-500">
+                        </div>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
+                            <button onclick="fetchFromApiEndpoint()" class="px-3 py-2 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold transition flex items-center justify-center gap-1.5">
+                                <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+                                <span>Consultar Endpoint</span>
+                            </button>
+                            <button onclick="simulateLiveTRMI()" class="px-3 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold transition flex items-center justify-center gap-1.5" title="Simula respuesta estructurada sin bloqueos CORS">
+                                <i data-lucide="zap" class="w-3.5 h-3.5"></i>
+                                <span>Simular TRMI en Vivo</span>
+                            </button>
+                        </div>
+                        <p class="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
+                            Si el navegador bloquea peticiones externas por CORS, usa <strong>Simular TRMI en Vivo</strong> o conecta tu Google Sheet publicado.
+                        </p>
+                    </div>
+
+                    <!-- Método B: Google Sheets CSV/JSON -->
+                    <div id="sync-panel-sheets" class="space-y-3 hidden">
+                        <div class="flex items-center justify-between">
+                            <span class="text-xs font-semibold text-slate-700 dark:text-slate-200">Google Sheets Publicado (CSV / JSON)</span>
+                            <span class="text-[11px] px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 font-mono">IMPORTDATA</span>
+                        </div>
+                        <div>
+                            <label class="block text-[11px] text-slate-500 dark:text-slate-400 mb-1">URL pública CSV (Columnas: Fecha, USD, EUR, MLC)</label>
+                            <input type="url" id="google-sheet-url" placeholder="https://docs.google.com/spreadsheets/d/.../pub?output=csv"
+                                class="w-full px-3 py-2 rounded-lg text-xs font-mono bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 focus:outline-none focus:border-sky-500">
+                        </div>
+                        <div class="flex gap-2 pt-1">
+                            <button onclick="syncGoogleSheet()" class="flex-1 px-3 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold transition flex items-center justify-center gap-1.5">
+                                <i data-lucide="cloud-download" class="w-3.5 h-3.5"></i>
+                                <span>Sincronizar Sheet (30d)</span>
+                            </button>
+                            <button onclick="loadSampleSheetCSV()" class="px-3 py-2 rounded-lg bg-slate-200 hover:bg-slate-300 dark:bg-slate-800 dark:hover:bg-slate-700 text-xs font-medium transition" title="Probar parseo CSV de ejemplo">
+                                Probar CSV
+                            </button>
+                        </div>
+                        <p class="text-[11px] text-slate-500 dark:text-slate-400">
+                            Alimenta automáticamente la tasa actual y reconstruye la serie histórica de 30 días para volatilidad y ROC.
+                        </p>
+                    </div>
+
+                    <!-- Método C: Actualización Rápida 1-Clic / Pegado Offline -->
+                    <div id="sync-panel-offline" class="space-y-3 hidden">
+                        <div class="flex items-center justify-between">
+                            <span class="text-xs font-semibold text-slate-700 dark:text-slate-200">Pegado Rápido de Reporte Diario</span>
+                            <span class="text-[11px] text-slate-400">Modo Offline</span>
+                        </div>
+                        <div>
+                            <textarea id="offline-report-text" rows="2" placeholder="Ej: 1 USD = 940 CUP (+5), 1 EUR = 980 CUP (+10), 1 MLC = 520 CUP (0)"
+                                class="w-full px-3 py-2 rounded-lg text-xs font-mono bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 focus:outline-none focus:border-sky-500"></textarea>
+                        </div>
+                        <div class="flex gap-2">
+                            <button onclick="parseOfflineReport()" class="flex-1 px-3 py-2 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold transition flex items-center justify-center gap-1.5">
+                                <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
+                                <span>Extraer y Actualizar Tabla</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Botón Acción Principal: Aplicar Tasas de Referencia a KPIs y Operación -->
+                    <div class="mt-4 pt-3 border-t border-slate-200/80 dark:border-slate-800 flex flex-col sm:flex-row gap-2">
+                        <button onclick="applyReferenceToOperations()" class="w-full py-2 px-3 rounded-xl bg-slate-900 hover:bg-slate-800 dark:bg-emerald-600/20 dark:hover:bg-emerald-600/30 text-white dark:text-emerald-300 border border-transparent dark:border-emerald-500/30 text-xs font-semibold transition flex items-center justify-center gap-1.5">
+                            <i data-lucide="check-circle" class="w-3.5 h-3.5"></i>
+                            <span>Aplicar Tasas de Referencia a KPIs y Operación</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Panel Derecho: Tabla Comparativa Multi-Divisa y Multi-Fuente (7 columnas) -->
+                <div class="xl:col-span-7 flex flex-col justify-between">
+                    <div class="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800">
+                        <table class="w-full text-left border-collapse">
+                            <thead>
+                                <tr class="text-[11px] uppercase tracking-wider text-slate-500 dark:text-slate-400 bg-slate-50 dark:bg-slate-850 border-b border-slate-200 dark:border-slate-800">
+                                    <th class="py-2.5 px-3">Divisa</th>
+                                    <th class="py-2.5 px-3 text-right">El Toque (TRMI)</th>
+                                    <th class="py-2.5 px-3 text-right">CubaMax</th>
+                                    <th class="py-2.5 px-3 text-right">El Cambiazo</th>
+                                    <th class="py-2.5 px-3 text-right text-emerald-600 dark:text-emerald-400">Mediana Consenso</th>
+                                    <th class="py-2.5 px-3 text-right">Var. 24h</th>
+                                    <th class="py-2.5 px-3 text-right">Brecha</th>
+                                </tr>
+                            </thead>
+                            <tbody id="ref-platforms-tbody" class="divide-y divide-slate-100 dark:divide-slate-800 text-xs font-mono tabular-nums">
+                                <!-- Renderizado dinámico con inputs editables inline -->
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <!-- Barra Inferior de Paridades Cruzadas -->
+                    <div class="mt-3 grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
+                        <div class="px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-850 border border-slate-200/70 dark:border-slate-800 flex items-center justify-between">
+                            <span class="text-slate-500 dark:text-slate-400">Paridad EUR / USD:</span>
+                            <strong id="cross-eur-usd" class="font-mono text-slate-800 dark:text-slate-100 tabular-nums">1.0426x</strong>
+                        </div>
+                        <div class="px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-850 border border-slate-200/70 dark:border-slate-800 flex items-center justify-between">
+                            <span class="text-slate-500 dark:text-slate-400">Paridad USD / MLC:</span>
+                            <strong id="cross-usd-mlc" class="font-mono text-slate-800 dark:text-slate-100 tabular-nums">1.8077x</strong>
+                        </div>
+                        <div class="px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-850 border border-slate-200/70 dark:border-slate-800 flex items-center justify-between">
+                            <span class="text-slate-500 dark:text-slate-400">Spread Ref. Mercado:</span>
+                            <strong id="ref-market-spread" class="font-mono text-sky-600 dark:text-sky-400 tabular-nums">10.00 CUP</strong>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ===================================================================== -->
+        <!-- MÓDULO 1: INDICADORES CLAVE DE RENDIMIENTO (KPI CARDS EN TIEMPO REAL) -->
+        <!-- ===================================================================== -->
+        <section aria-label="Módulo 1: Inteligencia de Mercado en Tiempo Real">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3">
+                <div class="flex items-center gap-2">
+                    <span class="px-2.5 py-0.5 rounded-md text-xs font-semibold bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">MÓDULO 1</span>
+                    <h2 class="text-sm font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-400">KPI Cards en Tiempo Real (Conectadas a Referencias)</h2>
+                </div>
+                <div id="market-status-banner" class="text-xs font-medium px-3 py-1 rounded-full bg-slate-200/70 dark:bg-slate-800 text-slate-700 dark:text-slate-300 flex items-center gap-1.5 self-start sm:self-auto">
+                    <i data-lucide="activity" class="w-3.5 h-3.5 text-emerald-500"></i>
+                    <span id="market-regime-text">Analizando régimen de mercado...</span>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
+                
+                <!-- KPI 1: Tasa de Referencia Actual (Mediana Consensuada vs Promedio Ponderado) -->
+                <div class="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col justify-between">
+                    <div>
+                        <div class="flex items-start justify-between gap-2">
+                            <span class="text-xs font-medium text-slate-500 dark:text-slate-400">Tasa Consenso USD (Mediana)</span>
+                            <span id="kpi-var24-badge" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-mono font-semibold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
+                                +0.53%
+                            </span>
+                        </div>
+                        <div class="mt-2 flex items-baseline gap-2">
+                            <span id="kpi-mediana-val" class="text-3xl font-bold font-mono tabular-nums tracking-tight">940.00</span>
+                            <span class="text-xs font-medium text-slate-500">CUP/USD</span>
+                        </div>
+                        <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                            Pond. Operativo: <strong id="kpi-ponderado-val" class="font-mono text-slate-700 dark:text-slate-200 tabular-nums">922.40</strong> CUP
+                        </p>
+                    </div>
+
+                    <div class="mt-4 pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-xs">
+                        <span class="text-slate-500 dark:text-slate-400">Variación 7 días:</span>
+                        <strong id="kpi-var7d-val" class="font-mono text-slate-700 dark:text-slate-200 tabular-nums">+2.73%</strong>
+                    </div>
+                </div>
+
+                <!-- KPI 2: Brecha de Compra-Venta (Spread Informal) -->
+                <div class="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col justify-between">
+                    <div>
+                        <div class="flex items-start justify-between gap-2">
+                            <span class="text-xs font-medium text-slate-500 dark:text-slate-400">Brecha Compra-Venta (Spread)</span>
+                            <span id="kpi-spread-pct-badge" class="px-2 py-0.5 rounded-full text-xs font-mono font-semibold bg-blue-500/10 text-blue-600 dark:text-blue-400">
+                                1.07%
+                            </span>
+                        </div>
+                        <div class="mt-2 flex items-baseline gap-2">
+                            <span id="kpi-spread-abs" class="text-3xl font-bold font-mono tabular-nums tracking-tight">10.00</span>
+                            <span class="text-xs font-medium text-slate-500">CUP margen</span>
+                        </div>
+                        <div class="mt-2 flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400 bg-slate-50 dark:bg-slate-850 px-2.5 py-1.5 rounded-lg font-mono tabular-nums">
+                            <span>Op: <strong id="spread-op-ref" class="text-emerald-600 dark:text-emerald-400">10.00</strong></span>
+                            <span>|</span>
+                            <span>Ref Mcdo: <strong id="spread-mkt-ref" class="text-sky-600 dark:text-sky-400">10.00</strong></span>
+                        </div>
+                    </div>
+                    <div class="mt-4 pt-3 border-t border-slate-100 dark:border-slate-800">
+                        <div id="kpi-spread-diagnosis" class="text-xs font-medium flex items-center gap-1.5 text-emerald-600 dark:text-emerald-400">
+                            <i data-lucide="check-circle-2" class="w-4 h-4 shrink-0"></i>
+                            <span>Spread estrecho: Alta liquidez y estabilidad</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- KPI 3: Velocidad de Cambio y Momento (ROC) -->
+                <div class="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col justify-between">
+                    <div>
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="text-xs font-medium text-slate-500 dark:text-slate-400">Velocidad Cambio (ROC)</span>
+                            <!-- Selector de Ventana ROC -->
+                            <div class="inline-flex rounded-lg bg-slate-100 dark:bg-slate-800 p-0.5 text-[11px] font-medium">
+                                <button onclick="setRocWindow('24h')" id="roc-btn-24h" class="px-2 py-0.5 rounded-md bg-white dark:bg-slate-700 shadow-sm text-slate-900 dark:text-white transition">24h</button>
+                                <button onclick="setRocWindow('72h')" id="roc-btn-72h" class="px-2 py-0.5 rounded-md text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition">72h</button>
+                                <button onclick="setRocWindow('7d')" id="roc-btn-7d" class="px-2 py-0.5 rounded-md text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition">7d</button>
+                            </div>
+                        </div>
+                        <div class="mt-2 flex items-baseline gap-2">
+                            <span id="kpi-roc-val" class="text-3xl font-bold font-mono tabular-nums tracking-tight">+0.54%</span>
+                            <span id="kpi-roc-arrow" class="text-emerald-500 flex items-center">
+                                <i data-lucide="trending-up" class="w-5 h-5"></i>
+                            </span>
+                        </div>
+                        <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                            Base comparativa (<span id="kpi-roc-window-label">24h</span>): <strong id="kpi-roc-base" class="font-mono text-slate-700 dark:text-slate-200 tabular-nums">930.00</strong> CUP
+                        </p>
+                    </div>
+                    <div class="mt-4 pt-3 border-t border-slate-100 dark:border-slate-800">
+                        <div id="kpi-roc-alert" class="text-xs font-medium flex items-center gap-1.5 text-slate-600 dark:text-slate-400">
+                            <i data-lucide="shield-check" class="w-4 h-4 text-emerald-500 shrink-0"></i>
+                            <span>Movimiento orgánico (|ROC| &le; 2.0%)</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- KPI 4: Índice de Volatilidad (7 y 30 Días) -->
+                <div class="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col justify-between">
+                    <div>
+                        <div class="flex items-start justify-between gap-2">
+                            <span class="text-xs font-medium text-slate-500 dark:text-slate-400">Índice Volatilidad (&sigma;)</span>
+                            <span id="kpi-vol-badge" class="px-2 py-0.5 rounded-full text-xs font-semibold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
+                                Baja / Calma
+                            </span>
+                        </div>
+                        <div class="mt-2 flex items-baseline gap-2">
+                            <span id="kpi-vol-7d" class="text-3xl font-bold font-mono tabular-nums tracking-tight">6.84</span>
+                            <span class="text-xs font-medium text-slate-500">CUP (7d)</span>
+                        </div>
+                        <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                            Volatilidad 30 días (&sigma;<sub>30</sub>): <strong id="kpi-vol-30d" class="font-mono text-slate-700 dark:text-slate-200 tabular-nums">11.42</strong> CUP
+                        </p>
+                    </div>
+                    <div class="mt-4 pt-3 border-t border-slate-100 dark:border-slate-800">
+                        <div id="kpi-vol-diagnosis" class="text-xs font-medium flex items-center gap-1.5 text-emerald-600 dark:text-emerald-400">
+                            <i data-lucide="waves" class="w-4 h-4 shrink-0"></i>
+                            <span>Mercado entrando en meseta / calma</span>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+        </section>
+
+        <!-- ===================================================================== -->
+        <!-- SECCIÓN 2: CONTROL DE CAPITAL, COTIZACIONES Y SIMULADOR DE CICLO      -->
+        <!-- ===================================================================== -->
+        <section class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            
+            <!-- Panel de Capital y Rendimiento (7 columnas en desktop) -->
+            <div class="lg:col-span-7 bg-white dark:bg-slate-900 rounded-2xl p-6 border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col justify-between">
+                <div>
+                    <div class="flex flex-wrap items-center justify-between gap-2 mb-5">
+                        <div>
+                            <h3 class="text-base font-bold">Estado de Capital y Rendimiento Operativo</h3>
+                            <p class="text-xs text-slate-500 dark:text-slate-400">Balance actualizado automáticamente según tu historial de operaciones</p>
+                        </div>
+                        <button onclick="openCapitalModal()" class="text-xs font-medium px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 flex items-center gap-1.5 transition">
+                            <i data-lucide="edit-3" class="w-3.5 h-3.5"></i>
+                            Ajustar Inversión Base
+                        </button>
+                    </div>
+
+                    <!-- Tarjetas Principales de Fondo -->
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-5">
+                        <div class="p-4 rounded-xl bg-slate-50 dark:bg-slate-850 border border-slate-200/70 dark:border-slate-800">
+                            <span class="text-xs text-slate-500 dark:text-slate-400 block">Fondo Actual en CUP</span>
+                            <span id="cap-fondo-cup" class="text-xl sm:text-2xl font-bold font-mono tabular-nums text-slate-900 dark:text-white mt-1 block">656,000 CUP</span>
+                            <span class="text-[11px] text-slate-400 mt-1 block">Base: <span id="cap-inversion-inicial" class="font-mono">600,000</span> CUP</span>
+                        </div>
+                        <div class="p-4 rounded-xl bg-slate-50 dark:bg-slate-850 border border-slate-200/70 dark:border-slate-800">
+                            <span class="text-xs text-slate-500 dark:text-slate-400 block">Fondo Actual en USD</span>
+                            <span id="cap-fondo-usd" class="text-xl sm:text-2xl font-bold font-mono tabular-nums text-emerald-600 dark:text-emerald-400 mt-1 block">0.00 USD</span>
+                            <span class="text-[11px] text-slate-400 mt-1 block">Costo Prom: <span id="cap-costo-promedio" class="font-mono">916.15</span> CUP</span>
+                        </div>
+                        <div class="p-4 rounded-xl bg-emerald-500/10 border border-emerald-500/20">
+                            <span class="text-xs text-emerald-700 dark:text-emerald-300 font-medium block">Ganancia Neta Acumulada</span>
+                            <span id="cap-ganancia-neta" class="text-xl sm:text-2xl font-bold font-mono tabular-nums text-emerald-600 dark:text-emerald-400 mt-1 block">+56,000 CUP</span>
+                            <span class="text-[11px] text-emerald-700/80 dark:text-emerald-300/80 mt-1 block">ROI: <strong id="cap-roi" class="font-mono">9.33%</strong></span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Métricas Secundarias de Eficiencia -->
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-4 border-t border-slate-100 dark:border-slate-800 text-xs">
+                    <div>
+                        <span class="text-slate-500 dark:text-slate-400 block">Rotación Capital</span>
+                        <strong id="cap-rotacion" class="text-sm font-mono tabular-nums mt-0.5 block">10.02x</strong>
+                    </div>
+                    <div>
+                        <span class="text-slate-500 dark:text-slate-400 block">Volumen Comprado</span>
+                        <strong id="cap-vol-comprado" class="text-sm font-mono tabular-nums mt-0.5 block">6,500 USD</strong>
+                    </div>
+                    <div>
+                        <span class="text-slate-500 dark:text-slate-400 block">Volumen Vendido</span>
+                        <strong id="cap-vol-vendido" class="text-sm font-mono tabular-nums mt-0.5 block">6,500 USD</strong>
+                    </div>
+                    <div>
+                        <span class="text-slate-500 dark:text-slate-400 block">Patrimonio Valorado</span>
+                        <strong id="cap-patrimonio-total" class="text-sm font-mono tabular-nums text-sky-600 dark:text-sky-400 mt-0.5 block">656,000 CUP</strong>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Cotizaciones Editables y Simulador de Ciclo Completo (5 columnas) -->
+            <div class="lg:col-span-5 bg-white dark:bg-slate-900 rounded-2xl p-6 border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col justify-between">
+                <div>
+                    <div class="flex items-center justify-between mb-4">
+                        <h3 class="text-base font-bold flex items-center gap-2">
+                            <i data-lucide="sliders" class="w-4 h-4 text-emerald-500"></i>
+                            Cotizaciones y Simulador de Ciclo
+                        </h3>
+                        <span class="text-[11px] px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-500">En Vivo</span>
+                    </div>
+
+                    <!-- Inputs Editables de Cotización Actual -->
+                    <div class="grid grid-cols-2 gap-3 mb-5">
+                        <div>
+                            <label for="input-precio-compra" class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">
+                                Tu Compra (CUP/USD)
+                            </label>
+                            <div class="relative">
+                                <input type="number" step="0.5" id="input-precio-compra" value="930.00" oninput="updateMarketPrices()"
+                                    class="w-full pl-3 pr-10 py-2 rounded-xl font-mono text-sm font-semibold bg-slate-50 dark:bg-slate-850 border border-slate-200 dark:border-slate-700 focus:outline-none focus:border-emerald-500 tabular-nums">
+                                <span class="absolute right-3 top-2.5 text-xs text-slate-400">CUP</span>
+                            </div>
+                        </div>
+                        <div>
+                            <label for="input-precio-venta" class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">
+                                Tu Venta (CUP/USD)
+                            </label>
+                            <div class="relative">
+                                <input type="number" step="0.5" id="input-precio-venta" value="940.00" oninput="updateMarketPrices()"
+                                    class="w-full pl-3 pr-10 py-2 rounded-xl font-mono text-sm font-semibold bg-slate-50 dark:bg-slate-850 border border-slate-200 dark:border-slate-700 focus:outline-none focus:border-sky-500 tabular-nums">
+                                <span class="absolute right-3 top-2.5 text-xs text-slate-400">CUP</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Resultados del Simulador de Ciclo Completo -->
+                    <div class="p-4 rounded-xl bg-gradient-to-br from-slate-900 to-slate-800 dark:from-slate-850 dark:to-slate-800 text-white border border-slate-700/60 space-y-2">
+                        <div class="flex items-center justify-between text-xs text-slate-300">
+                            <span>Spread / Margen comercial:</span>
+                            <strong id="sim-spread-margen" class="font-mono text-xs text-sky-400 tabular-nums">10.00 CUP (1.06%)</strong>
+                        </div>
+                        <div class="flex items-center justify-between text-xs text-slate-300">
+                            <span>Poder de compra con fondo CUP:</span>
+                            <strong id="sim-usd-comprables" class="font-mono text-sm text-emerald-400 tabular-nums">705.38 USD</strong>
+                        </div>
+                        <div class="flex items-center justify-between text-xs text-slate-300">
+                            <span>Ganancia proyectada (1 ciclo):</span>
+                            <strong id="sim-ganancia-ciclo" class="font-mono text-sm text-emerald-400 tabular-nums">+7,054 CUP</strong>
+                        </div>
+                        <div class="flex items-center justify-between text-xs text-slate-300 pt-2 border-t border-slate-700">
+                            <span>Rentabilidad por ciclo:</span>
+                            <span id="sim-roi-ciclo" class="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-mono font-semibold tabular-nums">+1.08%</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Recomendación Operativa Dinámica -->
+                <div id="sim-advice-box" class="mt-4 text-xs p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-700 dark:text-emerald-300 flex items-start gap-2">
+                    <i data-lucide="lightbulb" class="w-4 h-4 shrink-0 mt-0.5"></i>
+                    <span id="sim-advice-text">Margen positivo de 10.00 CUP/USD. Conviene ejecutar ciclo rápido antes de cambios en la volatilidad.</span>
+                </div>
+            </div>
+        </section>
+
+        <!-- ===================================================================== -->
+        <!-- SECCIÓN 3: GRÁFICOS INTERACTIVOS Y REGISTRO DE OPERACIONES            -->
+        <!-- ===================================================================== -->
+        <section class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            
+            <!-- Gráfico Interactivo Chart.js (8 columnas) -->
+            <div class="lg:col-span-8 bg-white dark:bg-slate-900 rounded-2xl p-6 border border-slate-200 dark:border-slate-800 shadow-sm">
+                <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+                    <div>
+                        <h3 class="text-base font-bold">Análisis Gráfico del Mercado y Rendimiento</h3>
+                        <p id="chart-subtitle" class="text-xs text-slate-500 dark:text-slate-400">Evolución histórica 30 días (TRMI vs Consenso) con bandas de volatilidad</p>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-1.5">
+                        <button onclick="switchChartMode('rates')" id="btn-chart-rates" class="px-2.5 py-1.5 rounded-lg text-xs font-medium bg-emerald-600 text-white transition">Evolución 30d</button>
+                        <button onclick="switchChartMode('profits')" id="btn-chart-profits" class="px-2.5 py-1.5 rounded-lg text-xs font-medium bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 transition">Ganancias</button>
+                        <button onclick="switchChartMode('currencies')" id="btn-chart-currencies" class="px-2.5 py-1.5 rounded-lg text-xs font-medium bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 transition">Multi-Divisa</button>
+                    </div>
+                </div>
+                <div class="relative h-72 w-full">
+                    <canvas id="marketChart"></canvas>
+                </div>
+            </div>
+
+            <!-- Formulario Rápido de Nueva Operación (4 columnas) -->
+            <div class="lg:col-span-4 bg-white dark:bg-slate-900 rounded-2xl p-6 border border-slate-200 dark:border-slate-800 shadow-sm">
+                <h3 class="text-base font-bold mb-1">Registrar Nueva Operación</h3>
+                <p class="text-xs text-slate-500 dark:text-slate-400 mb-4">Actualiza tu caja en CUP/USD y el costo promedio</p>
+
+                <!-- Selector Tipo Operación -->
+                <div class="grid grid-cols-2 gap-2 p-1 rounded-xl bg-slate-100 dark:bg-slate-850 mb-4">
+                    <button type="button" onclick="setOpType('compra')" id="tab-op-compra" class="py-2 rounded-lg text-xs font-semibold bg-emerald-600 text-white shadow-sm transition">
+                        + Compra USD
+                    </button>
+                    <button type="button" onclick="setOpType('venta')" id="tab-op-venta" class="py-2 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition">
+                        - Venta USD
+                    </button>
+                </div>
+
+                <form id="op-form" onsubmit="handleNewOperation(event)" class="space-y-3">
+                    <div>
+                        <label class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Fecha</label>
+                        <input type="date" id="op-date" required
+                            class="w-full px-3 py-2 rounded-xl text-xs font-mono bg-slate-50 dark:bg-slate-850 border border-slate-200 dark:border-slate-700 focus:outline-none focus:border-emerald-500">
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Cantidad (USD)</label>
+                            <input type="number" step="0.01" min="1" id="op-amount" placeholder="Ej. 500" required oninput="updateOpPreview()"
+                                class="w-full px-3 py-2 rounded-xl text-xs font-mono bg-slate-50 dark:bg-slate-850 border border-slate-200 dark:border-slate-700 focus:outline-none focus:border-emerald-500 tabular-nums">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Tasa (CUP/USD)</label>
+                            <input type="number" step="0.5" min="1" id="op-rate" placeholder="930.00" required oninput="updateOpPreview()"
+                                class="w-full px-3 py-2 rounded-xl text-xs font-mono bg-slate-50 dark:bg-slate-850 border border-slate-200 dark:border-slate-700 focus:outline-none focus:border-emerald-500 tabular-nums">
+                        </div>
+                    </div>
+
+                    <div id="op-extra-cost-group" class="hidden">
+                        <label class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Costos Adicionales / Comisión (CUP)</label>
+                        <input type="number" step="1" min="0" id="op-cost" value="0" oninput="updateOpPreview()"
+                            class="w-full px-3 py-2 rounded-xl text-xs font-mono bg-slate-50 dark:bg-slate-850 border border-slate-200 dark:border-slate-700 focus:outline-none focus:border-emerald-500 tabular-nums">
+                    </div>
+
+                    <!-- Vista Previa del Monto Total -->
+                    <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-850 border border-slate-200/70 dark:border-slate-800 flex items-center justify-between text-xs">
+                        <span class="text-slate-500">Total Operación:</span>
+                        <strong id="op-total-preview" class="font-mono text-sm text-slate-900 dark:text-white tabular-nums">0 CUP</strong>
+                    </div>
+
+                    <button type="submit" id="op-submit-btn" class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold shadow-lg shadow-emerald-600/20 transition flex items-center justify-center gap-2">
+                        <i data-lucide="plus-circle" class="w-4 h-4"></i>
+                        <span>Registrar Compra de USD</span>
+                    </button>
+                </form>
+            </div>
+        </section>
+
+        <!-- ===================================================================== -->
+        <!-- SECCIÓN 4: TABLAS DE HISTORIAL DE COMPRAS Y VENTAS                    -->
+        <!-- ===================================================================== -->
+        <section class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            
+            <!-- Tabla Historial de Compras -->
+            <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
+                <div class="p-5 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
+                    <div class="flex items-center gap-2">
+                        <span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
+                        <h3 class="text-sm font-bold">Historial de Compras (USD)</h3>
+                    </div>
+                    <span id="badge-count-compras" class="text-xs font-mono px-2.5 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">4 ops</span>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr class="text-[11px] uppercase tracking-wider text-slate-500 dark:text-slate-400 bg-slate-50/70 dark:bg-slate-850/70 border-b border-slate-100 dark:border-slate-800">
+                                <th class="py-3 px-4">Fecha</th>
+                                <th class="py-3 px-4 text-right">USD</th>
+                                <th class="py-3 px-4 text-right">Tasa</th>
+                                <th class="py-3 px-4 text-right">Valor (CUP)</th>
+                                <th class="py-3 px-3 text-center">Acción</th>
+                            </tr>
+                        </thead>
+                        <tbody id="table-compras-body" class="divide-y divide-slate-100 dark:divide-slate-800 text-xs font-mono tabular-nums">
+                            <!-- Renderizado dinámico -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Tabla Historial de Ventas -->
+            <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
+                <div class="p-5 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
+                    <div class="flex items-center gap-2">
+                        <span class="w-2.5 h-2.5 rounded-full bg-sky-500"></span>
+                        <h3 class="text-sm font-bold">Historial de Ventas (USD)</h3>
+                    </div>
+                    <span id="badge-count-ventas" class="text-xs font-mono px-2.5 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">2 ops</span>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr class="text-[11px] uppercase tracking-wider text-slate-500 dark:text-slate-400 bg-slate-50/70 dark:bg-slate-850/70 border-b border-slate-100 dark:border-slate-800">
+                                <th class="py-3 px-3">Fecha</th>
+                                <th class="py-3 px-3 text-right">USD</th>
+                                <th class="py-3 px-3 text-right">Tasa</th>
+                                <th class="py-3 px-3 text-right">Ganancia Neta</th>
+                                <th class="py-3 px-3 text-right">Margen</th>
+                                <th class="py-3 px-2 text-center">Acción</th>
+                            </tr>
+                        </thead>
+                        <tbody id="table-ventas-body" class="divide-y divide-slate-100 dark:divide-slate-800 text-xs font-mono tabular-nums">
+                            <!-- Renderizado dinámico -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+        </section>
+    </main>
+
+    <!-- ===================================================================== -->
+    <!-- MODALES INTERACTIVOS (Sin alert ni confirm nativos)                   -->
+    <!-- ===================================================================== -->
+
+    <!-- Modal: Ajustar Inversión Inicial -->
+    <div id="capital-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/70 backdrop-blur-sm p-4">
+        <div class="bg-white dark:bg-slate-900 rounded-2xl max-w-sm w-full p-6 border border-slate-200 dark:border-slate-800 shadow-2xl">
+            <h4 class="font-bold text-base mb-2">Ajustar Inversión Inicial (CUP)</h4>
+            <p class="text-xs text-slate-500 dark:text-slate-400 mb-4">Define tu capital base inicial en pesos cubanos.</p>
+            <form onsubmit="saveInitialCapital(event)" class="space-y-4">
+                <input type="number" step="100" min="0" id="modal-initial-capital-input" required
+                    class="w-full px-3 py-2.5 rounded-xl font-mono text-sm bg-slate-50 dark:bg-slate-850 border border-slate-200 dark:border-slate-700 focus:outline-none focus:border-emerald-500">
+                <div class="flex justify-end gap-2">
+                    <button type="button" onclick="closeCapitalModal()" class="px-4 py-2 rounded-xl text-xs font-medium bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">Cancelar</button>
+                    <button type="submit" class="px-4 py-2 rounded-xl text-xs font-semibold bg-emerald-600 text-white hover:bg-emerald-500">Guardar</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal: Confirmar Restauración de Datos Base -->
+    <div id="reset-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/70 backdrop-blur-sm p-4">
+        <div class="bg-white dark:bg-slate-900 rounded-2xl max-w-sm w-full p-6 border border-slate-200 dark:border-slate-800 shadow-2xl">
+            <div class="flex items-center gap-2 text-amber-500 mb-2">
+                <i data-lucide="alert-triangle" class="w-5 h-5"></i>
+                <h4 class="font-bold text-base text-slate-900 dark:text-white">Restaurar Datos Base</h4>
+            </div>
+            <p class="text-xs text-slate-500 dark:text-slate-400 mb-5">
+                ¿Deseas restablecer el historial de compras, ventas y cotizaciones a tus valores iniciales precargados? Se perderán los registros nuevos.
+            </p>
+            <div class="flex justify-end gap-2">
+                <button onclick="closeResetModal()" class="px-4 py-2 rounded-xl text-xs font-medium bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">Cancelar</button>
+                <button onclick="confirmResetData()" class="px-4 py-2 rounded-xl text-xs font-semibold bg-amber-600 text-white hover:bg-amber-500">Sí, Restaurar</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // =========================================================================
+        // 1. ESTADO INICIAL PRECARGADO (DATOS BASE DEL USUARIO + REFERENCIAS)
+        // =========================================================================
+        const STORAGE_KEY = 'cuba_usd_dashboard_v2';
+
+        const DEFAULT_STATE = {
+            inversionInicial: 600000,
+            precioCompraActual: 930.00,
+            precioVentaActual: 940.00,
+            rocWindow: '24h',
+            chartMode: 'rates',
+            syncTab: 'api',
+            apiEndpointUrl: '',
+            googleSheetUrl: '',
+            ultimaSincronizacion: '16/11/2026 22:30',
+            // Cotizaciones estructuradas por plataforma y divisa (El Toque TRMI, CubaMax, El Cambiazo)
+            referenciasPlataformas: {
+                USD: { elToque: 940.00, cubaMax: 938.00, elCambiazo: 942.00, ayer: 935.00 },
+                EUR: { elToque: 980.00, cubaMax: 975.00, elCambiazo: 982.00, ayer: 970.00 },
+                MLC: { elToque: 520.00, cubaMax: 518.00, elCambiazo: 522.00, ayer: 520.00 }
+            },
+            // Serie histórica de tasas de cierre (últimos 30 días) para cálculo exacto de ROC y Volatilidad (7d y 30d)
+            serieHistorica30d: [
+                902, 904, 905, 903, 906, 908, 910, 912, 915, 914,
+                918, 920, 922, 925, 928, 930, 935, 942, 948, 950,
+                945, 938, 925, 915, 915, 918, 922, 928, 935, 940
+            ],
+            compras: [
+                { id: 1, fecha: '2026-11-07', usd: 500, tasa: 950.00 },
+                { id: 2, fecha: '2026-11-08', usd: 2000, tasa: 910.00 },
+                { id: 3, fecha: '2026-11-09', usd: 2000, tasa: 915.00 },
+                { id: 4, fecha: '2026-11-10', usd: 2000, tasa: 915.00 }
+            ],
+            ventas: [
+                { id: 1, fecha: '2026-11-10', usd: 4500, tasa: 918.00, costoAdicional: 0 },
+                { id: 2, fecha: '2026-11-16', usd: 2000, tasa: 940.00, costoAdicional: 0 }
+            ]
+        };
+
+        let state = loadState();
+        let currentOpType = 'compra';
+        let marketChartInstance = null;
+
+        // =========================================================================
+        // 2. PERSISTENCIA Y UTILIDADES DE FORMATO
+        // =========================================================================
+        function loadState() {
+            try {
+                const saved = localStorage.getItem(STORAGE_KEY);
+                if (saved) {
+                    const parsed = JSON.parse(saved);
+                    return {
+                        ...DEFAULT_STATE,
+                        ...parsed,
+                        referenciasPlataformas: {
+                            ...DEFAULT_STATE.referenciasPlataformas,
+                            ...(parsed.referenciasPlataformas || {})
+                        }
+                    };
+                }
+            } catch (e) {
+                console.error('Error cargando localStorage:', e);
+            }
+            return JSON.parse(JSON.stringify(DEFAULT_STATE));
+        }
+
+        function saveState() {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+            } catch (e) {
+                console.error('Error guardando en localStorage:', e);
+            }
+        }
+
+        function fmtNum(num, decimals = 2) {
+            return Number(num).toLocaleString('en-US', {
+                minimumFractionDigits: decimals,
+                maximumFractionDigits: decimals
+            });
+        }
+
+        function fmtDateES(isoDate) {
+            if (!isoDate) return '';
+            const [y, m, d] = isoDate.split('-');
+            return `${d}/${m}/${y}`;
+        }
+
+        function showToast(message, type = 'success') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            const colors = type === 'success'
+                ? 'bg-emerald-600 text-white'
+                : type === 'warning'
+                ? 'bg-amber-600 text-white'
+                : 'bg-rose-600 text-white';
+
+            toast.className = `${colors} px-4 py-2.5 rounded-xl shadow-lg text-xs font-medium flex items-center gap-2 transition-all duration-300 transform translate-y-2 opacity-0 pointer-events-auto`;
+            toast.innerHTML = `<span>${message}</span>`;
+            container.appendChild(toast);
+
+            requestAnimationFrame(() => {
+                toast.classList.remove('translate-y-2', 'opacity-0');
+            });
+
+            setTimeout(() => {
+                toast.classList.add('opacity-0', 'translate-y-2');
+                setTimeout(() => toast.remove(), 300);
+            }, 3200);
+        }
+
+        // =========================================================================
+        // 3. MÓDULO DE SINCRONIZACIÓN CON PLATAFORMAS DE REFERENCIA
+        // =========================================================================
+        function setSyncTab(tab) {
+            state.syncTab = tab;
+            ['api', 'sheets', 'offline'].forEach(t => {
+                const btn = document.getElementById(`sync-tab-${t}`);
+                const panel = document.getElementById(`sync-panel-${t}`);
+                if (t === tab) {
+                    btn.className = 'px-3 py-1.5 rounded-lg text-xs font-semibold bg-sky-600 text-white shadow-sm transition flex items-center gap-1.5';
+                    panel.classList.remove('hidden');
+                } else {
+                    btn.className = 'px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition flex items-center gap-1.5';
+                    panel.classList.add('hidden');
+                }
+            });
+            saveState();
+        }
+
+        function updatePlatformRate(currency, platform, value) {
+            const num = parseFloat(value);
+            if (!isNaN(num) && num > 0) {
+                state.referenciasPlataformas[currency][platform] = num;
+                if (currency === 'USD') {
+                    const usdMed = getCurrencyConsensus('USD').mediana;
+                    state.serieHistorica30d[state.serieHistorica30d.length - 1] = usdMed;
+                }
+                saveState();
+                renderDashboard();
+            }
+        }
+
+        function getCurrencyConsensus(currency) {
+            const ref = state.referenciasPlataformas[currency];
+            const vals = [ref.elToque, ref.cubaMax, ref.elCambiazo].filter(v => !isNaN(v) && v > 0);
+            const mediana = calculateMedian(vals);
+            const min = Math.min(...vals);
+            const max = Math.max(...vals);
+            const brechaPlataformas = max - min;
+            const var24Cup = mediana - ref.ayer;
+            const var24Pct = ref.ayer > 0 ? (var24Cup / ref.ayer) * 100 : 0;
+            return { mediana, min, max, brechaPlataformas, var24Cup, var24Pct };
+        }
+
+        async function fetchFromApiEndpoint() {
+            const url = document.getElementById('api-endpoint-url').value.trim();
+            state.apiEndpointUrl = url;
+            saveState();
+
+            if (!url) {
+                showToast('Ingresa una URL de proxy/API o usa "Simular TRMI en Vivo"', 'warning');
+                return;
+            }
+
+            try {
+                showToast('Consultando endpoint TRMI...', 'warning');
+                const resp = await fetch(url);
+                if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+                const data = await resp.json();
+
+                // Soporta estructura estándar { USD: 942, EUR: 982, MLC: 522 } o { tasas: { USD: ... } }
+                const tasas = data.tasas || data;
+                if (tasas.USD) state.referenciasPlataformas.USD.elToque = parseFloat(tasas.USD);
+                if (tasas.EUR) state.referenciasPlataformas.EUR.elToque = parseFloat(tasas.EUR);
+                if (tasas.MLC) state.referenciasPlataformas.MLC.elToque = parseFloat(tasas.MLC);
+
+                updateSyncTimestamp();
+                saveState();
+                renderDashboard();
+                showToast('Datos sincronizados desde endpoint externo');
+            } catch (err) {
+                console.error(err);
+                showToast('Bloqueo CORS o error de red en URL. Usa "Simular TRMI" o Google Sheets.', 'error');
+            }
+        }
+
+        function simulateLiveTRMI() {
+            // Simula una actualización realista de mercado informal en Cuba
+            const deltaUsd = (Math.random() > 0.45 ? 1 : -1) * (Math.floor(Math.random() * 4) + 1);
+            const baseUsd = state.referenciasPlataformas.USD.elToque;
+            state.referenciasPlataformas.USD.ayer = baseUsd;
+            state.referenciasPlataformas.USD.elToque = Number((baseUsd + deltaUsd).toFixed(2));
+            state.referenciasPlataformas.USD.cubaMax = Number((baseUsd + deltaUsd - 2).toFixed(2));
+            state.referenciasPlataformas.USD.elCambiazo = Number((baseUsd + deltaUsd + 2).toFixed(2));
+
+            state.referenciasPlataformas.EUR.ayer = state.referenciasPlataformas.EUR.elToque;
+            state.referenciasPlataformas.EUR.elToque = Number((state.referenciasPlataformas.EUR.elToque + deltaUsd).toFixed(2));
+            state.referenciasPlataformas.EUR.cubaMax = Number((state.referenciasPlataformas.EUR.elToque - 4).toFixed(2));
+            state.referenciasPlataformas.EUR.elCambiazo = Number((state.referenciasPlataformas.EUR.elToque + 2).toFixed(2));
+
+            const usdConsensus = getCurrencyConsensus('USD').mediana;
+            state.serieHistorica30d.push(usdConsensus);
+            if (state.serieHistorica30d.length > 30) state.serieHistorica30d.shift();
+
+            updateSyncTimestamp();
+            saveState();
+            renderDashboard();
+            showToast(`TRMI actualizado en vivo: 1 USD = ${fmtNum(usdConsensus, 2)} CUP`);
+        }
+
+        async function syncGoogleSheet() {
+            const url = document.getElementById('google-sheet-url').value.trim();
+            state.googleSheetUrl = url;
+            saveState();
+
+            if (!url) {
+                showToast('Pega la URL pública CSV de tu Google Sheet', 'warning');
+                return;
+            }
+
+            try {
+                const resp = await fetch(url);
+                if (!resp.ok) throw new Error('Error descargando CSV');
+                const csvText = await resp.text();
+                parseCsvHistory(csvText);
+                updateSyncTimestamp();
+                saveState();
+                renderDashboard();
+                showToast('Google Sheet sincronizado (Serie 30d y tasas actualizadas)');
+            } catch (e) {
+                console.error(e);
+                showToast('No se pudo acceder al CSV. Verifica que esté "Publicado en la web".', 'error');
+            }
+        }
+
+        function loadSampleSheetCSV() {
+            // Simula contenido CSV típico de una pestaña Google Sheets con IMPORTDATA
+            const sampleCsv = [
+                'Fecha,USD,EUR,MLC',
+                '2026-11-12,922,960,515',
+                '2026-11-13,928,965,518',
+                '2026-11-14,932,970,518',
+                '2026-11-15,936,975,520',
+                '2026-11-16,942,982,522'
+            ].join('\n');
+            parseCsvHistory(sampleCsv);
+            updateSyncTimestamp();
+            saveState();
+            renderDashboard();
+            showToast('CSV de prueba procesado: 1 USD = 942.00 CUP');
+        }
+
+        function parseCsvHistory(csvText) {
+            const lines = csvText.trim().split(/\r?\n/);
+            if (lines.length < 2) return;
+
+            const parsedUsdSeries = [];
+            let lastRow = null;
+            let prevRow = null;
+
+            for (let i = 1; i < lines.length; i++) {
+                const cols = lines[i].split(',').map(c => c.trim());
+                if (cols.length >= 2) {
+                    const usd = parseFloat(cols[1]);
+                    const eur = parseFloat(cols[2]);
+                    const mlc = parseFloat(cols[3]);
+                    if (!isNaN(usd) && usd > 0) {
+                        parsedUsdSeries.push(usd);
+                        prevRow = lastRow;
+                        lastRow = { usd, eur, mlc };
+                    }
+                }
+            }
+
+            if (lastRow) {
+                state.referenciasPlataformas.USD.elToque = lastRow.usd;
+                if (prevRow) state.referenciasPlataformas.USD.ayer = prevRow.usd;
+                if (!isNaN(lastRow.eur)) {
+                    state.referenciasPlataformas.EUR.elToque = lastRow.eur;
+                    if (prevRow && !isNaN(prevRow.eur)) state.referenciasPlataformas.EUR.ayer = prevRow.eur;
+                }
+                if (!isNaN(lastRow.mlc)) {
+                    state.referenciasPlataformas.MLC.elToque = lastRow.mlc;
+                    if (prevRow && !isNaN(prevRow.mlc)) state.referenciasPlataformas.MLC.ayer = prevRow.mlc;
+                }
+            }
+
+            if (parsedUsdSeries.length > 0) {
+                // Combinar con historial hasta completar ventana de 30 días
+                const combined = [...state.serieHistorica30d.slice(0, Math.max(0, 30 - parsedUsdSeries.length)), ...parsedUsdSeries];
+                state.serieHistorica30d = combined.slice(-30);
+            }
+        }
+
+        function parseOfflineReport() {
+            const text = document.getElementById('offline-report-text').value;
+            if (!text.trim()) {
+                showToast('Pega un reporte diario primero (Ej: 1 USD = 945 CUP)', 'warning');
+                return;
+            }
+
+            const usdMatch = text.match(/USD\s*[=:]?\s*(\d+(?:\.\d+)?)/i);
+            const eurMatch = text.match(/EUR\s*[=:]?\s*(\d+(?:\.\d+)?)/i);
+            const mlcMatch = text.match(/MLC\s*[=:]?\s*(\d+(?:\.\d+)?)/i);
+
+            let updatedCount = 0;
+            if (usdMatch) {
+                state.referenciasPlataformas.USD.ayer = state.referenciasPlataformas.USD.elToque;
+                state.referenciasPlataformas.USD.elToque = parseFloat(usdMatch[1]);
+                updatedCount++;
+            }
+            if (eurMatch) {
+                state.referenciasPlataformas.EUR.ayer = state.referenciasPlataformas.EUR.elToque;
+                state.referenciasPlataformas.EUR.elToque = parseFloat(eurMatch[1]);
+                updatedCount++;
+            }
+            if (mlcMatch) {
+                state.referenciasPlataformas.MLC.ayer = state.referenciasPlataformas.MLC.elToque;
+                state.referenciasPlataformas.MLC.elToque = parseFloat(mlcMatch[1]);
+                updatedCount++;
+            }
+
+            if (updatedCount > 0) {
+                const usdMed = getCurrencyConsensus('USD').mediana;
+                state.serieHistorica30d[state.serieHistorica30d.length - 1] = usdMed;
+                updateSyncTimestamp();
+                saveState();
+                renderDashboard();
+                showToast(`Se extrajeron y actualizaron ${updatedCount} divisas del reporte`);
+            } else {
+                showToast('No se detectaron tasas válidas en el texto pegado', 'warning');
+            }
+        }
+
+        function applyReferenceToOperations() {
+            const usdConsensus = getCurrencyConsensus('USD');
+            // Aplica la mediana consensuada como precio de venta de referencia y ajusta compra manteniendo margen operativo
+            const spreadActual = Math.max(5, state.precioVentaActual - state.precioCompraActual);
+            state.precioVentaActual = Number(usdConsensus.mediana.toFixed(2));
+            state.precioCompraActual = Number((usdConsensus.mediana - spreadActual).toFixed(2));
+            saveState();
+            renderDashboard();
+            showToast(`Cotizaciones operativas sincronizadas: Compra ${fmtNum(state.precioCompraActual, 2)} / Venta ${fmtNum(state.precioVentaActual, 2)}`);
+        }
+
+        function updateSyncTimestamp() {
+            const now = new Date();
+            const hh = String(now.getHours()).padStart(2, '0');
+            const mm = String(now.getMinutes()).padStart(2, '0');
+            state.ultimaSincronizacion = `Hoy ${hh}:${mm}`;
+        }
+
+        // =========================================================================
+        // 4. CÁLCULOS MATEMÁTICOS DEL MÓDULO 1 (KPI CARDS EN TIEMPO REAL)
+        // =========================================================================
+        function calculateMedian(arr) {
+            if (!arr || arr.length === 0) return 0;
+            const sorted = [...arr].sort((a, b) => a - b);
+            const mid = Math.floor(sorted.length / 2);
+            return sorted.length % 2 !== 0
+                ? sorted[mid]
+                : (sorted[mid - 1] + sorted[mid]) / 2;
+        }
+
+        function calculateStdDev(arr) {
+            if (!arr || arr.length === 0) return 0;
+            const mean = arr.reduce((sum, val) => sum + val, 0) / arr.length;
+            const variance = arr.reduce((sum, val) => sum + Math.pow(val - mean, 2), 0) / arr.length;
+            return Math.sqrt(variance);
+        }
+
+        function computeModule1Metrics() {
+            // 1. Mediana Consensuada entre El Toque, CubaMax y El Cambiazo
+            const usdConsensus = getCurrencyConsensus('USD');
+            const tasaMediana = usdConsensus.mediana;
+
+            // Promedio Ponderado por Volumen de operaciones registradas
+            let totalVolumenUSD = 0;
+            let totalValorCUP = 0;
+            state.compras.forEach(c => {
+                totalVolumenUSD += c.usd;
+                totalValorCUP += c.usd * c.tasa;
+            });
+            state.ventas.forEach(v => {
+                totalVolumenUSD += v.usd;
+                totalValorCUP += v.usd * v.tasa;
+            });
+            const promedioPonderadoVolumen = totalVolumenUSD > 0 ? totalValorCUP / totalVolumenUSD : tasaMediana;
+
+            // Serie histórica 30d actualizada con la mediana actual
+            const serie = [...state.serieHistorica30d];
+            serie[serie.length - 1] = tasaMediana;
+
+            const variacion24hPct = usdConsensus.var24Pct;
+            const tasaHace7d = serie[Math.max(0, serie.length - 8)] || tasaMediana;
+            const variacion7dPct = tasaHace7d > 0 ? ((tasaMediana - tasaHace7d) / tasaHace7d) * 100 : 0;
+
+            // 2. Brecha de Compra-Venta (Spread Operativo vs Spread de Referencia de Mercado)
+            const tasaMediaOperativa = (state.precioCompraActual + state.precioVentaActual) / 2;
+            const spreadAbs = state.precioVentaActual - state.precioCompraActual;
+            const spreadPct = tasaMediaOperativa > 0 ? (spreadAbs / tasaMediaOperativa) * 100 : 0;
+            const spreadRefMercado = usdConsensus.brechaPlataformas > 0 ? usdConsensus.brechaPlataformas : 10.00;
+
+            // 3. Velocidad de Cambio y Momento (ROC)
+            let lookback = 1; // 24h
+            if (state.rocWindow === '72h') lookback = 3;
+            if (state.rocWindow === '7d') lookback = 7;
+
+            const idxBase = Math.max(0, serie.length - 1 - lookback);
+            const tasaBaseROC = serie[idxBase];
+            const rocPct = tasaBaseROC > 0 ? ((tasaMediana - tasaBaseROC) / tasaBaseROC) * 100 : 0;
+
+            // 4. Índice de Volatilidad a 7 y 30 días (Desviación Estándar σ)
+            const ventana7d = serie.slice(-7);
+            const ventana30d = serie.slice(-30);
+            const vol7d = calculateStdDev(ventana7d);
+            const vol30d = calculateStdDev(ventana30d);
+
+            return {
+                tasaMediana,
+                promedioPonderadoVolumen,
+                variacion24hPct,
+                variacion7dPct,
+                spreadAbs,
+                spreadPct,
+                spreadRefMercado,
+                tasaBaseROC,
+                rocPct,
+                vol7d,
+                vol30d,
+                serie30d: serie
+            };
+        }
+
+        // =========================================================================
+        // 5. CÁLCULOS FINANCIEROS Y OPERATIVOS DEL USUARIO
+        // =========================================================================
+        function computeFinancialMetrics() {
+            let totalUsdComprados = 0;
+            let totalCupGastadosCompras = 0;
+
+            state.compras.forEach(c => {
+                totalUsdComprados += c.usd;
+                totalCupGastadosCompras += (c.usd * c.tasa);
+            });
+
+            let totalUsdVendidos = 0;
+            let totalCupIngresosVentas = 0;
+            let totalCostosAdicionales = 0;
+
+            state.ventas.forEach(v => {
+                totalUsdVendidos += v.usd;
+                totalCupIngresosVentas += (v.usd * v.tasa);
+                totalCostosAdicionales += (v.costoAdicional || 0);
+            });
+
+            const fondoCup = state.inversionInicial - totalCupGastadosCompras + totalCupIngresosVentas - totalCostosAdicionales;
+            const fondoUsd = totalUsdComprados - totalUsdVendidos;
+
+            // Costo Promedio Ponderado de compras (916.15 CUP/USD en datos base)
+            const costoPromedioPonderado = totalUsdComprados > 0
+                ? totalCupGastadosCompras / totalUsdComprados
+                : state.precioCompraActual;
+
+            const valorInventarioUsdAlCosto = fondoUsd * costoPromedioPonderado;
+            const gananciaNetaAcumulada = (fondoCup + valorInventarioUsdAlCosto) - state.inversionInicial;
+
+            const roiPct = state.inversionInicial > 0
+                ? (gananciaNetaAcumulada / state.inversionInicial) * 100
+                : 0;
+
+            const rotacionCapital = state.inversionInicial > 0
+                ? totalCupIngresosVentas / state.inversionInicial
+                : 0;
+
+            const patrimonioValoradoCup = fondoCup + (fondoUsd * state.precioCompraActual);
+
+            // Simulador de Ciclo Completo con el Fondo Actual en CUP
+            const spreadCiclo = state.precioVentaActual - state.precioCompraActual;
+            const margenComercialPct = state.precioVentaActual > 0
+                ? (spreadCiclo / state.precioVentaActual) * 100
+                : 0;
+            const usdComprablesCiclo = state.precioCompraActual > 0 && fondoCup > 0
+                ? fondoCup / state.precioCompraActual
+                : 0;
+            const ingresoVentaCiclo = usdComprablesCiclo * state.precioVentaActual;
+            const gananciaProyectadaCiclo = ingresoVentaCiclo - Math.max(0, fondoCup);
+            const rentabilidadCicloPct = fondoCup > 0
+                ? (gananciaProyectadaCiclo / fondoCup) * 100
+                : 0;
+
+            return {
+                fondoCup,
+                fondoUsd,
+                costoPromedioPonderado,
+                gananciaNetaAcumulada,
+                roiPct,
+                rotacionCapital,
+                totalUsdComprados,
+                totalUsdVendidos,
+                patrimonioValoradoCup,
+                spreadCiclo,
+                margenComercialPct,
+                usdComprablesCiclo,
+                gananciaProyectadaCiclo,
+                rentabilidadCicloPct
+            };
+        }
+
+        // =========================================================================
+        // 6. RENDERIZADO INTEGRAL DE LA INTERFAZ
+        // =========================================================================
+        function renderDashboard() {
+            const m1 = computeModule1Metrics();
+            const fin = computeFinancialMetrics();
+
+            // --- Renderizar Tabla Comparativa Multi-Divisa y Multi-Fuente ---
+            document.getElementById('last-sync-badge').textContent = `Sincronizado: ${state.ultimaSincronizacion}`;
+            if (state.apiEndpointUrl) document.getElementById('api-endpoint-url').value = state.apiEndpointUrl;
+            if (state.googleSheetUrl) document.getElementById('google-sheet-url').value = state.googleSheetUrl;
+
+            const currencies = ['USD', 'EUR', 'MLC'];
+            const tbodyRefs = document.getElementById('ref-platforms-tbody');
+            tbodyRefs.innerHTML = currencies.map(curr => {
+                const ref = state.referenciasPlataformas[curr];
+                const cons = getCurrencyConsensus(curr);
+                const sign = cons.var24Cup >= 0 ? '+' : '';
+                const badgeColor = cons.var24Cup > 0
+                    ? 'text-rose-600 dark:text-rose-400 bg-rose-500/10'
+                    : cons.var24Cup < 0
+                    ? 'text-emerald-600 dark:text-emerald-400 bg-emerald-500/10'
+                    : 'text-slate-500 bg-slate-500/10';
+
+                return `
+                <tr class="hover:bg-slate-50/80 dark:hover:bg-slate-850/60 transition">
+                    <td class="py-2.5 px-3 font-bold text-slate-900 dark:text-white">${curr}</td>
+                    <td class="py-2 px-3 text-right">
+                        <input type="number" step="0.5" value="${ref.elToque}" onchange="updatePlatformRate('${curr}', 'elToque', this.value)"
+                            class="w-20 text-right px-1.5 py-1 rounded bg-slate-50 dark:bg-slate-850 border border-slate-200 dark:border-slate-700 focus:border-sky-500 focus:outline-none">
+                    </td>
+                    <td class="py-2 px-3 text-right">
+                        <input type="number" step="0.5" value="${ref.cubaMax}" onchange="updatePlatformRate('${curr}', 'cubaMax', this.value)"
+                            class="w-20 text-right px-1.5 py-1 rounded bg-slate-50 dark:bg-slate-850 border border-slate-200 dark:border-slate-700 focus:border-sky-500 focus:outline-none">
+                    </td>
+                    <td class="py-2 px-3 text-right">
+                        <input type="number" step="0.5" value="${ref.elCambiazo}" onchange="updatePlatformRate('${curr}', 'elCambiazo', this.value)"
+                            class="w-20 text-right px-1.5 py-1 rounded bg-slate-50 dark:bg-slate-850 border border-slate-200 dark:border-slate-700 focus:border-sky-500 focus:outline-none">
+                    </td>
+                    <td class="py-2.5 px-3 text-right font-bold text-emerald-600 dark:text-emerald-400">${fmtNum(cons.mediana, 2)}</td>
+                    <td class="py-2.5 px-3 text-right">
+                        <span class="px-1.5 py-0.5 rounded text-[11px] font-semibold ${badgeColor}">
+                            ${sign}${fmtNum(cons.var24Cup, 1)} (${sign}${fmtNum(cons.var24Pct, 2)}%)
+                        </span>
+                    </td>
+                    <td class="py-2.5 px-3 text-right text-slate-500">${fmtNum(cons.brechaPlataformas, 1)}</td>
+                </tr>
+                `;
+            }).join('');
+
+            // Paridades cruzadas
+            const usdMed = getCurrencyConsensus('USD').mediana;
+            const eurMed = getCurrencyConsensus('EUR').mediana;
+            const mlcMed = getCurrencyConsensus('MLC').mediana;
+            document.getElementById('cross-eur-usd').textContent = `${fmtNum(usdMed > 0 ? eurMed / usdMed : 0, 4)}x`;
+            document.getElementById('cross-usd-mlc').textContent = `${fmtNum(mlcMed > 0 ? usdMed / mlcMed : 0, 4)}x`;
+            document.getElementById('ref-market-spread').textContent = `${fmtNum(m1.spreadRefMercado, 2)} CUP`;
+
+            // --- Renderizar Módulo 1 ---
+            document.getElementById('kpi-mediana-val').textContent = fmtNum(m1.tasaMediana, 2);
+            document.getElementById('kpi-ponderado-val').textContent = fmtNum(m1.promedioPonderadoVolumen, 2);
+
+            const sign24 = m1.variacion24hPct >= 0 ? '+' : '';
+            const var24El = document.getElementById('kpi-var24-badge');
+            var24El.textContent = `${sign24}${fmtNum(m1.variacion24hPct, 2)}% (24h)`;
+            var24El.className = m1.variacion24hPct > 0.05
+                ? 'inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-mono font-semibold bg-rose-500/10 text-rose-600 dark:text-rose-400'
+                : m1.variacion24hPct < -0.05
+                ? 'inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-mono font-semibold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
+                : 'inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-mono font-semibold bg-slate-500/10 text-slate-600 dark:text-slate-400';
+
+            const sign7d = m1.variacion7dPct >= 0 ? '+' : '';
+            document.getElementById('kpi-var7d-val').textContent = `${sign7d}${fmtNum(m1.variacion7dPct, 2)}%`;
+
+            // KPI 2: Spread
+            document.getElementById('kpi-spread-abs').textContent = fmtNum(m1.spreadAbs, 2);
+            document.getElementById('kpi-spread-pct-badge').textContent = `${fmtNum(m1.spreadPct, 2)}%`;
+            document.getElementById('spread-op-ref').textContent = `${fmtNum(m1.spreadAbs, 2)} CUP`;
+            document.getElementById('spread-mkt-ref').textContent = `${fmtNum(m1.spreadRefMercado, 2)} CUP`;
+
+            const spreadDiagEl = document.getElementById('kpi-spread-diagnosis');
+            if (m1.spreadAbs < 0) {
+                spreadDiagEl.className = 'text-xs font-medium flex items-center gap-1.5 text-rose-600 dark:text-rose-400';
+                spreadDiagEl.innerHTML = `<i data-lucide="alert-octagon" class="w-4 h-4 shrink-0"></i><span>Spread negativo: Precio venta menor que compra</span>`;
+            } else if (m1.spreadPct <= 1.5) {
+                spreadDiagEl.className = 'text-xs font-medium flex items-center gap-1.5 text-emerald-600 dark:text-emerald-400';
+                spreadDiagEl.innerHTML = `<i data-lucide="check-circle-2" class="w-4 h-4 shrink-0"></i><span>Spread estrecho: Alta liquidez y estabilidad</span>`;
+            } else if (m1.spreadPct <= 3.0) {
+                spreadDiagEl.className = 'text-xs font-medium flex items-center gap-1.5 text-amber-600 dark:text-amber-400';
+                spreadDiagEl.innerHTML = `<i data-lucide="alert-circle" class="w-4 h-4 shrink-0"></i><span>Spread moderado: Precaución en reposición</span>`;
+            } else {
+                spreadDiagEl.className = 'text-xs font-medium flex items-center gap-1.5 text-rose-600 dark:text-rose-400';
+                spreadDiagEl.innerHTML = `<i data-lucide="flame" class="w-4 h-4 shrink-0"></i><span>Spread amplio: Alta incertidumbre / escasez efectivo</span>`;
+            }
+
+            // KPI 3: ROC
+            const signRoc = m1.rocPct >= 0 ? '+' : '';
+            document.getElementById('kpi-roc-val').textContent = `${signRoc}${fmtNum(m1.rocPct, 2)}%`;
+            document.getElementById('kpi-roc-window-label').textContent = state.rocWindow;
+            document.getElementById('kpi-roc-base').textContent = fmtNum(m1.tasaBaseROC, 2);
+
+            const rocArrowEl = document.getElementById('kpi-roc-arrow');
+            if (m1.rocPct > 0.1) {
+                rocArrowEl.innerHTML = `<i data-lucide="trending-up" class="w-5 h-5 text-rose-500"></i>`;
+            } else if (m1.rocPct < -0.1) {
+                rocArrowEl.innerHTML = `<i data-lucide="trending-down" class="w-5 h-5 text-emerald-500"></i>`;
+            } else {
+                rocArrowEl.innerHTML = `<i data-lucide="minus" class="w-5 h-5 text-slate-400"></i>`;
+            }
+
+            const rocAlertEl = document.getElementById('kpi-roc-alert');
+            if (Math.abs(m1.rocPct) > 2.0) {
+                rocAlertEl.className = 'text-xs font-semibold flex items-center gap-1.5 text-rose-600 dark:text-rose-400 animate-pulse';
+                rocAlertEl.innerHTML = `<i data-lucide="siren" class="w-4 h-4 shrink-0"></i><span>¡Alerta! Aceleración brusca (|ROC| > 2.0%)</span>`;
+            } else {
+                rocAlertEl.className = 'text-xs font-medium flex items-center gap-1.5 text-slate-600 dark:text-slate-400';
+                rocAlertEl.innerHTML = `<i data-lucide="shield-check" class="w-4 h-4 text-emerald-500 shrink-0"></i><span>Movimiento orgánico (|ROC| &le; 2.0%)</span>`;
+            }
+
+            // KPI 4: Volatilidad
+            document.getElementById('kpi-vol-7d').textContent = fmtNum(m1.vol7d, 2);
+            document.getElementById('kpi-vol-30d').textContent = fmtNum(m1.vol30d, 2);
+
+            const volBadgeEl = document.getElementById('kpi-vol-badge');
+            const volDiagEl = document.getElementById('kpi-vol-diagnosis');
+            if (m1.vol7d < m1.vol30d) {
+                volBadgeEl.className = 'px-2 py-0.5 rounded-full text-xs font-semibold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400';
+                volBadgeEl.textContent = 'Estable';
+                volDiagEl.className = 'text-xs font-medium flex items-center gap-1.5 text-emerald-600 dark:text-emerald-400';
+                volDiagEl.innerHTML = `<i data-lucide="waves" class="w-4 h-4 shrink-0"></i><span>Mercado estable / operar normal</span>`;
+            } else {
+                volBadgeEl.className = 'px-2 py-0.5 rounded-full text-xs font-semibold bg-amber-500/10 text-amber-600 dark:text-amber-400';
+                volBadgeEl.textContent = 'Alta Volatilidad';
+                volDiagEl.className = 'text-xs font-medium flex items-center gap-1.5 text-amber-600 dark:text-amber-400';
+                volDiagEl.innerHTML = `<i data-lucide="activity" class="w-4 h-4 shrink-0"></i><span>Alta volatilidad / ampliar spread</span>`;
+            }
+
+            // Banner Superior de Régimen
+            const regimeText = m1.rocPct > 2
+                ? 'Alza acelerada por presión de demanda'
+                : m1.rocPct > 0
+                ? 'Alza moderada con liquidez estable'
+                : m1.rocPct < -2
+                ? 'Corrección bajista rápida (oferta alta)'
+                : 'Mercado lateralizado / equilibrio temporal';
+            document.getElementById('market-regime-text').textContent = regimeText;
+
+            // --- Renderizar Control de Capital ---
+            document.getElementById('cap-inversion-inicial').textContent = fmtNum(state.inversionInicial, 0);
+            document.getElementById('cap-fondo-cup').textContent = `${fmtNum(fin.fondoCup, 0)} CUP`;
+            document.getElementById('cap-fondo-usd').textContent = `${fmtNum(fin.fondoUsd, 2)} USD`;
+            document.getElementById('cap-costo-promedio').textContent = fmtNum(fin.costoPromedioPonderado, 2);
+
+            const signGain = fin.gananciaNetaAcumulada >= 0 ? '+' : '';
+            document.getElementById('cap-ganancia-neta').textContent = `${signGain}${fmtNum(fin.gananciaNetaAcumulada, 0)} CUP`;
+            document.getElementById('cap-roi').textContent = `${signGain}${fmtNum(fin.roiPct, 2)}%`;
+            document.getElementById('cap-rotacion').textContent = `${fmtNum(fin.rotacionCapital, 2)}x`;
+            document.getElementById('cap-vol-comprado').textContent = `${fmtNum(fin.totalUsdComprados, 0)} USD`;
+            document.getElementById('cap-vol-vendido').textContent = `${fmtNum(fin.totalUsdVendidos, 0)} USD`;
+            document.getElementById('cap-patrimonio-total').textContent = `${fmtNum(fin.patrimonioValoradoCup, 0)} CUP`;
+
+            // --- Renderizar Inputs Cotización & Simulador de Ciclo ---
+            document.getElementById('input-precio-compra').value = state.precioCompraActual;
+            document.getElementById('input-precio-venta').value = state.precioVentaActual;
+            document.getElementById('sim-spread-margen').textContent = `${fmtNum(fin.spreadCiclo, 2)} CUP (${fmtNum(fin.margenComercialPct, 2)}%)`;
+            document.getElementById('sim-usd-comprables').textContent = `${fmtNum(fin.usdComprablesCiclo, 2)} USD`;
+            
+            const signCiclo = fin.gananciaProyectadaCiclo >= 0 ? '+' : '';
+            document.getElementById('sim-ganancia-ciclo').textContent = `${signCiclo}${fmtNum(fin.gananciaProyectadaCiclo, 0)} CUP`;
+            document.getElementById('sim-roi-ciclo').textContent = `${signCiclo}${fmtNum(fin.rentabilidadCicloPct, 2)}%`;
+
+            const adviceBox = document.getElementById('sim-advice-box');
+            const adviceText = document.getElementById('sim-advice-text');
+            if (m1.spreadAbs <= 0) {
+                adviceBox.className = 'mt-4 text-xs p-3 rounded-xl bg-rose-500/10 border border-rose-500/20 text-rose-700 dark:text-rose-300 flex items-start gap-2';
+                adviceText.textContent = 'Atención: El precio de venta es menor o igual al de compra. Ajusta tus cotizaciones antes de operar.';
+            } else if (fin.fondoUsd > 0 && state.precioVentaActual > fin.costoPromedioPonderado) {
+                const gananciaStock = fin.fondoUsd * (state.precioVentaActual - fin.costoPromedioPonderado);
+                adviceBox.className = 'mt-4 text-xs p-3 rounded-xl bg-sky-500/10 border border-sky-500/20 text-sky-700 dark:text-sky-300 flex items-start gap-2';
+                adviceText.textContent = `Tienes ${fmtNum(fin.fondoUsd, 2)} USD en inventario (costo prom. ${fmtNum(fin.costoPromedioPonderado, 2)}). Venderlos a ${fmtNum(state.precioVentaActual, 2)} generaría +${fmtNum(gananciaStock, 0)} CUP adicionales.`;
+            } else {
+                adviceBox.className = 'mt-4 text-xs p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-700 dark:text-emerald-300 flex items-start gap-2';
+                adviceText.textContent = `Margen positivo de ${fmtNum(m1.spreadAbs, 2)} CUP/USD (${fmtNum(fin.margenComercialPct, 2)}%). Con tu liquidez actual puedes ejecutar un ciclo completo de ${fmtNum(fin.usdComprablesCiclo, 2)} USD.`;
+            }
+
+            // --- Renderizar Tablas de Historial ---
+            renderTables(fin.costoPromedioPonderado);
+
+            // --- Actualizar Gráfico ---
+            renderChart(m1);
+
+            // Re-inicializar iconos Lucide
+            lucide.createIcons();
+        }
+
+        function renderTables(costoPromedioPonderado) {
+            // Compras
+            const tbodyCompras = document.getElementById('table-compras-body');
+            document.getElementById('badge-count-compras').textContent = `${state.compras.length} ops`;
+            tbodyCompras.innerHTML = state.compras.map(c => `
+                <tr class="hover:bg-slate-50 dark:hover:bg-slate-850/60 transition">
+                    <td class="py-3 px-4 text-slate-600 dark:text-slate-300">${fmtDateES(c.fecha)}</td>
+                    <td class="py-3 px-4 text-right font-semibold text-emerald-600 dark:text-emerald-400">${fmtNum(c.usd, 0)}</td>
+                    <td class="py-3 px-4 text-right">${fmtNum(c.tasa, 2)}</td>
+                    <td class="py-3 px-4 text-right font-medium">${fmtNum(c.usd * c.tasa, 0)}</td>
+                    <td class="py-3 px-3 text-center">
+                        <button onclick="deleteOperation('compra', ${c.id})" class="p-1 text-slate-400 hover:text-rose-500 transition" title="Eliminar registro">
+                            <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                        </button>
+                    </td>
+                </tr>
+            `).join('');
+
+            // Ventas con desglose de Ganancia Neta y Margen
+            const tbodyVentas = document.getElementById('table-ventas-body');
+            document.getElementById('badge-count-ventas').textContent = `${state.ventas.length} ops`;
+            tbodyVentas.innerHTML = state.ventas.map(v => {
+                const cupRecibido = (v.usd * v.tasa) - (v.costoAdicional || 0);
+                const costoReal = v.usd * costoPromedioPonderado;
+                const gananciaNeta = cupRecibido - costoReal;
+                const margenPct = cupRecibido > 0 ? (gananciaNeta / cupRecibido) * 100 : 0;
+                const gainColor = gananciaNeta >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400';
+
+                return `
+                <tr class="hover:bg-slate-50 dark:hover:bg-slate-850/60 transition">
+                    <td class="py-3 px-3 text-slate-600 dark:text-slate-300">${fmtDateES(v.fecha)}</td>
+                    <td class="py-3 px-3 text-right font-semibold text-sky-600 dark:text-sky-400">${fmtNum(v.usd, 0)}</td>
+                    <td class="py-3 px-3 text-right">${fmtNum(v.tasa, 2)}</td>
+                    <td class="py-3 px-3 text-right font-semibold ${gainColor}">${gananciaNeta >= 0 ? '+' : ''}${fmtNum(gananciaNeta, 0)}</td>
+                    <td class="py-3 px-3 text-right text-slate-500">${fmtNum(margenPct, 2)}%</td>
+                    <td class="py-3 px-2 text-center">
+                        <button onclick="deleteOperation('venta', ${v.id})" class="p-1 text-slate-400 hover:text-rose-500 transition" title="Eliminar registro">
+                            <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                        </button>
+                    </td>
+                </tr>
+            `}).join('');
+        }
+
+        // =========================================================================
+        // 7. GRÁFICO INTERACTIVO (CHART.JS - 3 PESTAÑAS)
+        // =========================================================================
+        function switchChartMode(mode) {
+            state.chartMode = mode;
+            const modes = ['rates', 'profits', 'currencies'];
+            modes.forEach(m => {
+                const btn = document.getElementById(`btn-chart-${m}`);
+                if (m === mode) {
+                    btn.className = 'px-2.5 py-1.5 rounded-lg text-xs font-medium bg-emerald-600 text-white transition';
+                } else {
+                    btn.className = 'px-2.5 py-1.5 rounded-lg text-xs font-medium bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 transition';
+                }
+            });
+
+            const subtitles = {
+                rates: 'Evolución histórica 30 días (TRMI El Toque vs Consenso) con bandas de volatilidad',
+                profits: 'Ganancias netas por operación y acumulado histórico (CUP)',
+                currencies: 'Comparativa Multi-Divisa por plataforma (USD, EUR, MLC)'
+            };
+            document.getElementById('chart-subtitle').textContent = subtitles[mode];
+
+            saveState();
+            renderDashboard();
+        }
+
+        function renderChart(m1) {
+            const ctx = document.getElementById('marketChart').getContext('2d');
+            const isDark = document.documentElement.classList.contains('dark');
+            const gridColor = isDark ? 'rgba(148, 163, 184, 0.1)' : 'rgba(148, 163, 184, 0.2)';
+            const textColor = isDark ? '#94a3b8' : '#64748b';
+
+            if (marketChartInstance) {
+                marketChartInstance.destroy();
+            }
+
+            if (state.chartMode === 'rates') {
+                // Evolución Histórica 30 días con Bandas de Volatilidad (±1σ) y Precio Operativo Venta
+                const serie = m1.serie30d;
+                const labels = serie.map((_, idx) => `D-${serie.length - 1 - idx === 0 ? 'Hoy' : serie.length - 1 - idx}`);
+                const upperBand = serie.map(v => Number((v + m1.vol7d).toFixed(2)));
+                const lowerBand = serie.map(v => Number((v - m1.vol7d).toFixed(2)));
+                const opSellLine = serie.map(() => state.precioVentaActual);
+
+                marketChartInstance = new Chart(ctx, {
+                    type: 'line',
+                    data: {
+                        labels,
+                        datasets: [
+                            {
+                                label: 'Consenso TRMI (USD)',
+                                data: serie,
+                                borderColor: '#10b981',
+                                backgroundColor: 'rgba(16, 185, 129, 0.1)',
+                                borderWidth: 2.5,
+                                pointRadius: 2,
+                                tension: 0.3
+                            },
+                            {
+                                label: 'Banda Superior (+1σ 7d)',
+                                data: upperBand,
+                                borderColor: 'rgba(148, 163, 184, 0.35)',
+                                borderDash: [4, 4],
+                                borderWidth: 1,
+                                pointRadius: 0,
+                                fill: false
+                            },
+                            {
+                                label: 'Banda Inferior (-1σ 7d)',
+                                data: lowerBand,
+                                borderColor: 'rgba(148, 163, 184, 0.35)',
+                                backgroundColor: 'rgba(16, 185, 129, 0.06)',
+                                borderDash: [4, 4],
+                                borderWidth: 1,
+                                pointRadius: 0,
+                                fill: '-1'
+                            },
+                            {
+                                label: 'Tu Venta Operativa',
+                                data: opSellLine,
+                                borderColor: '#0ea5e9',
+                                borderWidth: 1.5,
+                                borderDash: [6, 3],
+                                pointRadius: 0
+                            }
+                        ]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            legend: { labels: { color: textColor, font: { family: 'Inter', size: 11 } } }
+                        },
+                        scales: {
+                            x: { grid: { display: false }, ticks: { color: textColor, font: { family: 'JetBrains Mono', size: 10 }, maxTicksLimit: 10 } },
+                            y: { grid: { color: gridColor }, ticks: { color: textColor, font: { family: 'JetBrains Mono', size: 11 } } }
+                        }
+                    }
+                });
+            } else if (state.chartMode === 'profits') {
+                // Ganancias Netas por Venta y Acumuladas
+                const fin = computeFinancialMetrics();
+                const labels = state.ventas.map(v => `${fmtDateES(v.fecha)} (${v.usd} USD)`);
+                let runningTotal = 0;
+                const opProfits = [];
+                const cumProfits = [];
+
+                state.ventas.forEach(v => {
+                    const ingreso = (v.usd * v.tasa) - (v.costoAdicional || 0);
+                    const costoBase = v.usd * fin.costoPromedioPonderado;
+                    const net = Number((ingreso - costoBase).toFixed(0));
+                    runningTotal += net;
+                    opProfits.push(net);
+                    cumProfits.push(runningTotal);
+                });
+
+                marketChartInstance = new Chart(ctx, {
+                    type: 'bar',
+                    data: {
+                        labels,
+                        datasets: [
+                            {
+                                type: 'bar',
+                                label: 'Ganancia Neta Operación (CUP)',
+                                data: opProfits,
+                                backgroundColor: opProfits.map(p => p >= 0 ? 'rgba(16, 185, 129, 0.8)' : 'rgba(244, 63, 94, 0.8)'),
+                                borderRadius: 8
+                            },
+                            {
+                                type: 'line',
+                                label: 'Ganancia Acumulada (CUP)',
+                                data: cumProfits,
+                                borderColor: '#0ea5e9',
+                                backgroundColor: '#0ea5e9',
+                                borderWidth: 2.5,
+                                tension: 0.2
+                            }
+                        ]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            legend: { labels: { color: textColor, font: { family: 'Inter', size: 11 } } }
+                        },
+                        scales: {
+                            x: { grid: { display: false }, ticks: { color: textColor, font: { family: 'JetBrains Mono', size: 11 } } },
+                            y: { grid: { color: gridColor }, ticks: { color: textColor, font: { family: 'JetBrains Mono', size: 11 } } }
+                        }
+                    }
+                });
+            } else {
+                // Comparativa Multi-Divisa (USD, EUR, MLC) por Plataforma
+                const refs = state.referenciasPlataformas;
+                marketChartInstance = new Chart(ctx, {
+                    type: 'bar',
+                    data: {
+                        labels: ['USD (Dólar)', 'EUR (Euro)', 'MLC'],
+                        datasets: [
+                            {
+                                label: 'El Toque (TRMI)',
+                                data: [refs.USD.elToque, refs.EUR.elToque, refs.MLC.elToque],
+                                backgroundColor: 'rgba(16, 185, 129, 0.85)',
+                                borderRadius: 6
+                            },
+                            {
+                                label: 'CubaMax',
+                                data: [refs.USD.cubaMax, refs.EUR.cubaMax, refs.MLC.cubaMax],
+                                backgroundColor: 'rgba(14, 165, 233, 0.85)',
+                                borderRadius: 6
+                            },
+                            {
+                                label: 'El Cambiazo',
+                                data: [refs.USD.elCambiazo, refs.EUR.elCambiazo, refs.MLC.elCambiazo],
+                                backgroundColor: 'rgba(245, 158, 11, 0.85)',
+                                borderRadius: 6
+                            }
+                        ]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            legend: { labels: { color: textColor, font: { family: 'Inter', size: 11 } } }
+                        },
+                        scales: {
+                            x: { grid: { display: false }, ticks: { color: textColor, font: { family: 'Inter', size: 11 } } },
+                            y: { grid: { color: gridColor }, ticks: { color: textColor, font: { family: 'JetBrains Mono', size: 11 } } }
+                        }
+                    }
+                });
+            }
+        }
+
+        // =========================================================================
+        // 8. INTERACCIONES DE USUARIO (COTIZACIONES, OPERACIONES, EXPORT/IMPORT)
+        // =========================================================================
+        function updateMarketPrices() {
+            const buy = parseFloat(document.getElementById('input-precio-compra').value);
+            const sell = parseFloat(document.getElementById('input-precio-venta').value);
+            if (!isNaN(buy) && buy > 0) state.precioCompraActual = buy;
+            if (!isNaN(sell) && sell > 0) state.precioVentaActual = sell;
+            saveState();
+            renderDashboard();
+        }
+
+        function setRocWindow(win) {
+            state.rocWindow = win;
+            ['24h', '72h', '7d'].forEach(w => {
+                const btn = document.getElementById(`roc-btn-${w}`);
+                if (w === win) {
+                    btn.className = 'px-2 py-0.5 rounded-md bg-white dark:bg-slate-700 shadow-sm text-slate-900 dark:text-white transition';
+                } else {
+                    btn.className = 'px-2 py-0.5 rounded-md text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition';
+                }
+            });
+            saveState();
+            renderDashboard();
+        }
+
+        function setOpType(type) {
+            currentOpType = type;
+            const tabCompra = document.getElementById('tab-op-compra');
+            const tabVenta = document.getElementById('tab-op-venta');
+            const extraCost = document.getElementById('op-extra-cost-group');
+            const submitBtn = document.getElementById('op-submit-btn');
+            const rateInput = document.getElementById('op-rate');
+
+            if (type === 'compra') {
+                tabCompra.className = 'py-2 rounded-lg text-xs font-semibold bg-emerald-600 text-white shadow-sm transition';
+                tabVenta.className = 'py-2 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition';
+                extraCost.classList.add('hidden');
+                submitBtn.className = 'w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold shadow-lg shadow-emerald-600/20 transition flex items-center justify-center gap-2';
+                submitBtn.innerHTML = `<i data-lucide="plus-circle" class="w-4 h-4"></i><span>Registrar Compra de USD</span>`;
+                rateInput.placeholder = state.precioCompraActual;
+            } else {
+                tabVenta.className = 'py-2 rounded-lg text-xs font-semibold bg-sky-600 text-white shadow-sm transition';
+                tabCompra.className = 'py-2 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition';
+                extraCost.classList.remove('hidden');
+                submitBtn.className = 'w-full py-2.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold shadow-lg shadow-sky-600/20 transition flex items-center justify-center gap-2';
+                submitBtn.innerHTML = `<i data-lucide="minus-circle" class="w-4 h-4"></i><span>Registrar Venta de USD</span>`;
+                rateInput.placeholder = state.precioVentaActual;
+            }
+            updateOpPreview();
+            lucide.createIcons();
+        }
+
+        function updateOpPreview() {
+            const amount = parseFloat(document.getElementById('op-amount').value) || 0;
+            const rate = parseFloat(document.getElementById('op-rate').value) || 0;
+            const cost = currentOpType === 'venta' ? (parseFloat(document.getElementById('op-cost').value) || 0) : 0;
+            const total = currentOpType === 'compra' ? (amount * rate) : ((amount * rate) - cost);
+            document.getElementById('op-total-preview').textContent = `${fmtNum(total, 0)} CUP`;
+        }
+
+        function handleNewOperation(e) {
+            e.preventDefault();
+            const fecha = document.getElementById('op-date').value;
+            const usd = parseFloat(document.getElementById('op-amount').value);
+            const tasa = parseFloat(document.getElementById('op-rate').value);
+            const costoAdicional = parseFloat(document.getElementById('op-cost').value) || 0;
+
+            if (!fecha || isNaN(usd) || usd <= 0 || isNaN(tasa) || tasa <= 0) {
+                showToast('Completa todos los campos correctamente', 'warning');
+                return;
+            }
+
+            if (currentOpType === 'compra') {
+                state.compras.push({ id: Date.now(), fecha, usd, tasa });
+                showToast(`Compra registrada: ${fmtNum(usd, 0)} USD a ${fmtNum(tasa, 2)} CUP`);
+            } else {
+                state.ventas.push({ id: Date.now(), fecha, usd, tasa, costoAdicional });
+                showToast(`Venta registrada: ${fmtNum(usd, 0)} USD a ${fmtNum(tasa, 2)} CUP`);
+            }
+
+            document.getElementById('op-amount').value = '';
+            document.getElementById('op-rate').value = '';
+            document.getElementById('op-cost').value = '0';
+            updateOpPreview();
+
+            saveState();
+            renderDashboard();
+        }
+
+        function deleteOperation(type, id) {
+            if (type === 'compra') {
+                state.compras = state.compras.filter(c => c.id !== id);
+            } else {
+                state.ventas = state.ventas.filter(v => v.id !== id);
+            }
+            saveState();
+            renderDashboard();
+            showToast('Operación eliminada');
+        }
+
+        function exportToJSON() {
+            const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `respaldo_dashboard_usd_${new Date().toISOString().slice(0, 10)}.json`;
+            a.click();
+            URL.revokeObjectURL(url);
+            showToast('Respaldo JSON exportado');
+        }
+
+        function importFromJSON(e) {
+            const file = e.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = function(evt) {
+                try {
+                    const imported = JSON.parse(evt.target.result);
+                    if (imported && Array.isArray(imported.compras) && Array.isArray(imported.ventas)) {
+                        state = { ...DEFAULT_STATE, ...imported };
+                        saveState();
+                        renderDashboard();
+                        showToast('Datos restaurados desde archivo JSON');
+                    } else {
+                        showToast('Estructura JSON no válida', 'error');
+                    }
+                } catch (err) {
+                    showToast('Error al leer el archivo JSON', 'error');
+                }
+            };
+            reader.readAsText(file);
+            e.target.value = '';
+        }
+
+        // =========================================================================
+        // 9. MODALES, EXPORTACIÓN CSV Y TEMA OSCURO/CLARO
+        // =========================================================================
+        function openCapitalModal() {
+            document.getElementById('modal-initial-capital-input').value = state.inversionInicial;
+            const modal = document.getElementById('capital-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeCapitalModal() {
+            const modal = document.getElementById('capital-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function saveInitialCapital(e) {
+            e.preventDefault();
+            const val = parseFloat(document.getElementById('modal-initial-capital-input').value);
+            if (!isNaN(val) && val >= 0) {
+                state.inversionInicial = val;
+                saveState();
+                renderDashboard();
+                closeCapitalModal();
+                showToast('Inversión inicial actualizada');
+            }
+        }
+
+        function openResetModal() {
+            const modal = document.getElementById('reset-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeResetModal() {
+            const modal = document.getElementById('reset-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function confirmResetData() {
+            state = JSON.parse(JSON.stringify(DEFAULT_STATE));
+            saveState();
+            closeResetModal();
+            setSyncTab(state.syncTab);
+            setRocWindow(state.rocWindow);
+            switchChartMode(state.chartMode);
+            renderDashboard();
+            showToast('Datos base restaurados correctamente');
+        }
+
+        function exportToCSV() {
+            let csv = 'Tipo,Fecha,Cantidad_USD,Tasa_CUP,Costos_Adicionales_CUP,Total_CUP\n';
+            state.compras.forEach(c => {
+                csv += `Compra,${c.fecha},${c.usd},${c.tasa},0,${(c.usd * c.tasa).toFixed(2)}\n`;
+            });
+            state.ventas.forEach(v => {
+                const total = (v.usd * v.tasa) - (v.costoAdicional || 0);
+                csv += `Venta,${v.fecha},${v.usd},${v.tasa},${v.costoAdicional || 0},${total.toFixed(2)}\n`;
+            });
+
+            const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `historial_usd_cuba_${new Date().toISOString().slice(0, 10)}.csv`;
+            a.click();
+            URL.revokeObjectURL(url);
+            showToast('Archivo CSV descargado');
+        }
+
+        function toggleTheme() {
+            const html = document.documentElement;
+            const icon = document.getElementById('theme-icon');
+            if (html.classList.contains('dark')) {
+                html.classList.remove('dark');
+                icon.setAttribute('data-lucide', 'moon');
+            } else {
+                html.classList.add('dark');
+                icon.setAttribute('data-lucide', 'sun');
+            }
+            renderDashboard();
+        }
+
+        // Inicialización al cargar la página
+        window.addEventListener('DOMContentLoaded', () => {
+            document.getElementById('op-date').value = '2026-11-16';
+            setSyncTab(state.syncTab);
+            setRocWindow(state.rocWindow);
+            switchChartMode(state.chartMode);
+            renderDashboard();
+        });
+    </script>
+    <script>
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js'));
+        }
+    </script>
+</body>
+</html>
